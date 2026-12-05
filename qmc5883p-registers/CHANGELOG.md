@@ -5,8 +5,6 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [0.1.3](https://github.com/sunsided/qmc5883p/compare/qmc5883p-registers-v0.1.2...qmc5883p-registers-v0.1.3) - 2026-12-05
-
 ### Changed
 
 - [**breaking**] Updated to `hardware-registers` 0.5. `REGISTER_ADDRESS` and `Backing` now come

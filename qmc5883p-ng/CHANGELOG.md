@@ -5,8 +5,6 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [0.1.3](https://github.com/sunsided/qmc5883p/compare/v0.1.2...v0.1.3) - 2026-12-05
-
 ## [0.1.2] - 2026-11-15
 
 [0.1.2]: https://github.com/sunsided/qmc5883p/releases/tag/v0.1.2

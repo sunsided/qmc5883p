@@ -85,7 +85,9 @@ const WRITABLE: &[Reg] = &[Reg::CONTROL_1, Reg::CONTROL_2, Reg::AXIS_SIGN];
 /// A behavioral model of the QMC5883P.
 #[derive(Debug, Clone)]
 pub struct Qmc5883pModel {
+    /// The register file, indexed by register address.
     regs: [u8; 256],
+    /// The address of the register that the next byte of a transfer reaches.
     pointer: u8,
     /// `true` until the first byte of a write transaction set the register pointer.
     expect_pointer: bool,
@@ -106,12 +108,13 @@ impl Default for Qmc5883pModel {
 
 impl Qmc5883pModel {
     /// Creates a model freshly out of power-on reset, in suspend mode.
+    #[must_use]
     pub fn new() -> Self {
         let mut model = Self {
             regs: [0; 256],
             pointer: 0,
             expect_pointer: false,
-            field: [0; 3],
+            field: [0_i32; 3],
             elapsed_us: 0,
             ticks: fake_bus::Micros::new(),
         };
@@ -130,16 +133,19 @@ impl Qmc5883pModel {
     }
 
     /// The 7-bit I²C address of the model.
+    #[must_use]
     pub fn address(&self) -> u8 {
         DEFAULT_DEVICE_ADDRESS
     }
 
     /// Reads a register directly, bypassing the bus (and its side effects).
+    #[must_use]
     pub fn register(&self, reg: Reg) -> u8 {
-        self.regs[usize::from(reg.addr())]
+        self.peek(reg.addr())
     }
 
     /// The current operating mode.
+    #[must_use]
     pub fn mode(&self) -> Mode {
         self.control1().mode()
     }
@@ -156,28 +162,48 @@ impl Qmc5883pModel {
     pub fn tick(&mut self, us: u32) {
         let control = self.control1();
         let period_us = match control.mode() {
-            Mode::Normal => 1_000_000 / u32::from(control.odr().hz()),
+            Mode::Normal => 1_000_000_u32
+                .checked_div(u32::from(control.odr().hz()))
+                .unwrap_or(u32::MAX),
             Mode::Continuous => CONTINUOUS_PERIOD_US,
             Mode::Suspend | Mode::Single => return,
         };
 
         self.elapsed_us = self.elapsed_us.saturating_add(us);
         while self.elapsed_us >= period_us && self.mode() != Mode::Suspend {
-            self.elapsed_us -= period_us;
+            self.elapsed_us = self.elapsed_us.saturating_sub(period_us);
             self.sample();
         }
     }
 
+    /// Returns `CONTROL_1`.
     fn control1(&self) -> Control1 {
         Control1::from(self.register(Reg::CONTROL_1))
     }
 
+    /// Returns `CONTROL_2`.
     fn control2(&self) -> Control2 {
         Control2::from(self.register(Reg::CONTROL_2))
     }
 
+    /// Sets a register directly, bypassing the bus.
     fn set(&mut self, reg: Reg, value: u8) {
-        self.regs[usize::from(reg.addr())] = value;
+        self.poke(reg.addr(), value);
+    }
+
+    /// Reads the register at an address. Every `u8` is an address of the register file.
+    fn peek(&self, addr: u8) -> u8 {
+        self.regs
+            .get(usize::from(addr))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// Writes the register at an address. Every `u8` is an address of the register file.
+    fn poke(&mut self, addr: u8, value: u8) {
+        if let Some(register) = self.regs.get_mut(usize::from(addr)) {
+            *register = value;
+        }
     }
 
     /// Takes one measurement and sets `DRDY` (and `OVFL` on overflow).
@@ -191,22 +217,31 @@ impl Qmc5883pModel {
                 MODEL_SELF_TEST_MILLIGAUSS,
             ]
         } else {
-            [0; 3]
+            [0_i32; 3]
         };
 
         let lsb_per_gauss = i64::from(control.rng().lsb_per_gauss());
         let mut overflow = false;
-        for (axis, stimulus) in stimulus.into_iter().enumerate() {
-            let milligauss = i64::from(self.field[axis]) + i64::from(stimulus);
-            let code = milligauss * lsb_per_gauss / 1000;
+        let mut addr = Reg::XOUT_L.addr();
+        for (field, stimulus) in self.field.into_iter().zip(stimulus) {
+            let milligauss = i64::from(field).saturating_add(i64::from(stimulus));
+            let code = milligauss
+                .saturating_mul(lsb_per_gauss)
+                .checked_div(1000)
+                .unwrap_or_default();
             overflow |= code.abs() > i64::from(OVERFLOW_LIMIT);
-            let code = code.clamp(i64::from(i16::MIN), i64::from(i16::MAX)) as i16;
-            let addr = usize::from(Reg::XOUT_L.addr()) + 2 * axis;
-            self.regs[addr..addr + 2].copy_from_slice(&code.to_le_bytes());
+
+            // The clamp makes the conversion exact.
+            let code = i16::try_from(code.clamp(i64::from(i16::MIN), i64::from(i16::MAX)))
+                .unwrap_or_default();
+            for byte in code.to_le_bytes() {
+                self.poke(addr, byte);
+                addr = addr.wrapping_add(1);
+            }
         }
 
         let status = u8::from(Status::from(self.register(Reg::STATUS))) | 0x01;
-        self.set(Reg::STATUS, status | (u8::from(overflow) << 1));
+        self.set(Reg::STATUS, status | u8::from(overflow).wrapping_shl(1));
 
         if self_test {
             self.set(Reg::CONTROL_2, control.with_self_test(false).into());
@@ -217,6 +252,7 @@ impl Qmc5883pModel {
         }
     }
 
+    /// Writes a register through the bus, with the side effects of the register.
     fn write_register(&mut self, reg: Reg, value: u8) {
         match reg {
             Reg::CONTROL_1 => {
@@ -275,7 +311,7 @@ impl Qmc5883pModel {
     /// Reading [`Status`] resets `DRDY` and `OVFL`.
     pub fn i2c_read(&mut self) -> u8 {
         let addr = self.pointer;
-        let value = self.regs[usize::from(addr)];
+        let value = self.peek(addr);
         self.pointer = self.pointer.wrapping_add(1);
         if addr == Reg::STATUS.addr() {
             self.set(Reg::STATUS, 0);
@@ -299,6 +335,7 @@ mod tests {
         core::array::from_fn(|_| model.i2c_read())
     }
 
+    /// Test: power on state.
     #[test]
     fn power_on_state() {
         let mut model = Qmc5883pModel::new();
@@ -307,6 +344,7 @@ mod tests {
         assert_eq!(model.mode(), Mode::Suspend);
     }
 
+    /// Test: normal mode samples at odr.
     #[test]
     fn normal_mode_samples_at_odr() {
         let mut model = Qmc5883pModel::new();
@@ -324,6 +362,7 @@ mod tests {
         assert_eq!(read::<1>(&mut model, 0x09), [0x00]);
     }
 
+    /// Test: continuous mode ignores odr.
     #[test]
     fn continuous_mode_ignores_odr() {
         let mut model = Qmc5883pModel::new();
@@ -332,6 +371,7 @@ mod tests {
         assert_eq!(read::<1>(&mut model, 0x09), [0x01]);
     }
 
+    /// Test: range sets sensitivity.
     #[test]
     fn range_sets_sensitivity() {
         let mut model = Qmc5883pModel::new();
@@ -345,6 +385,7 @@ mod tests {
         assert_eq!(i16::from_le_bytes([raw[4], raw[5]]), 3750);
     }
 
+    /// Test: single mode returns to suspend.
     #[test]
     fn single_mode_returns_to_suspend() {
         let mut model = Qmc5883pModel::new();
@@ -357,6 +398,7 @@ mod tests {
         assert_eq!(read::<1>(&mut model, 0x09), [0x00]);
     }
 
+    /// Test: overflow and saturation.
     #[test]
     fn overflow_and_saturation() {
         let mut model = Qmc5883pModel::new();
@@ -375,6 +417,7 @@ mod tests {
         assert_eq!(read::<1>(&mut model, 0x09), [0x01]);
     }
 
+    /// Test: self test in continuous mode.
     #[test]
     fn self_test_in_continuous_mode() {
         let mut model = Qmc5883pModel::new();
@@ -383,13 +426,14 @@ mod tests {
         assert!(write(&mut model, &[0x0B, 0x40]));
         model.tick(5_000);
         let raw = read::<6>(&mut model, 0x01);
-        let st = MODEL_SELF_TEST_MILLIGAUSS as i16;
+        let st = i16::try_from(MODEL_SELF_TEST_MILLIGAUSS).unwrap();
         assert_eq!(i16::from_le_bytes([raw[0], raw[1]]), 10 - st);
         assert_eq!(i16::from_le_bytes([raw[2], raw[3]]), 10 + st);
         assert_eq!(i16::from_le_bytes([raw[4], raw[5]]), 10 + st);
         assert_eq!(read::<2>(&mut model, 0x0A), [0x00, 0x00]);
     }
 
+    /// Test: self test ignored outside continuous mode.
     #[test]
     fn self_test_ignored_outside_continuous_mode() {
         let mut model = Qmc5883pModel::new();
@@ -397,6 +441,7 @@ mod tests {
         assert_eq!(read::<1>(&mut model, 0x0B), [0x08]);
     }
 
+    /// Test: soft reset restores defaults.
     #[test]
     fn soft_reset_restores_defaults() {
         let mut model = Qmc5883pModel::new();
@@ -408,6 +453,7 @@ mod tests {
         assert_eq!(model.register(Reg::CHIP_ID), QMC5883P_CHIP_ID);
     }
 
+    /// Test: read only and undocumented registers ignore writes.
     #[test]
     fn read_only_and_undocumented_registers_ignore_writes() {
         let mut model = Qmc5883pModel::new();
@@ -417,6 +463,7 @@ mod tests {
         assert_eq!(read::<1>(&mut model, 0x07), [0x00]);
     }
 
+    /// Test: axis sign is stored.
     #[test]
     fn axis_sign_is_stored() {
         let mut model = Qmc5883pModel::new();

@@ -45,12 +45,14 @@ pub struct SelfTest {
 }
 
 impl SelfTest {
+    /// Computes the differences of the datasheet from the sample before and the sample with
+    /// self-test.
     pub(crate) fn from_samples(before: MagneticField, with: MagneticField) -> Self {
         Self {
             difference_milligauss: [
-                i32::from(before.x) - i32::from(with.x),
-                i32::from(with.y) - i32::from(before.y),
-                i32::from(with.z) - i32::from(before.z),
+                i32::from(before.x).saturating_sub(i32::from(with.x)),
+                i32::from(with.y).saturating_sub(i32::from(before.y)),
+                i32::from(with.z).saturating_sub(i32::from(before.z)),
             ],
         }
     }
@@ -73,18 +75,20 @@ pub(crate) fn control2() -> Control2 {
 mod tests {
     use super::*;
 
+    /// Test: datasheet values.
     #[test]
     fn datasheet_values() {
         assert_eq!(u8::from(control1()), 0x03);
         assert_eq!(u8::from(control2().with_self_test(true)), 0x40);
     }
 
+    /// Test: difference signs.
     #[test]
     fn difference_signs() {
         let result = SelfTest::from_samples(
             MagneticField::new(10, 10, 10),
             MagneticField::new(-5, 30, 40),
         );
-        assert_eq!(result.difference_milligauss, [15, 20, 30]);
+        assert_eq!(result.difference_milligauss, [15_i32, 20_i32, 30_i32]);
     }
 }

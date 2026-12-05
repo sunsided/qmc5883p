@@ -55,11 +55,18 @@
 // Enables the `doc_cfg` feature when the `docsrs` configuration attribute is defined.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+/// Doctests for the code examples in README.md (not part of the API).
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+mod readme_doctests {}
+
 #[cfg(feature = "async")]
 #[cfg_attr(docsrs, doc(cfg(feature = "async")))]
 pub mod asynch;
 mod measurement;
 mod self_test;
+#[cfg(kani)]
+mod verification;
 
 pub use measurement::MagneticField;
 pub use qmc5883p_registers as registers;
@@ -144,7 +151,8 @@ impl Default for Config {
 }
 
 impl Config {
-    pub(crate) fn control1(&self) -> Control1 {
+    /// Returns the `CONTROL_1` value of this configuration.
+    pub(crate) fn control1(self) -> Control1 {
         Control1::new()
             .with_mode(self.mode)
             .with_odr(self.odr)
@@ -152,7 +160,8 @@ impl Config {
             .with_osr2(self.osr2)
     }
 
-    pub(crate) fn control2(&self) -> Control2 {
+    /// Returns the `CONTROL_2` value of this configuration.
+    pub(crate) fn control2(self) -> Control2 {
         Control2::new()
             .with_rng(self.range)
             .with_set_reset(self.set_reset)
@@ -178,7 +187,9 @@ pub(crate) fn track_range(range: Option<Range>, address: u8, bits: u8) -> Option
 /// QMC5883P driver.
 #[derive(Debug)]
 pub struct Qmc5883p<I2C> {
+    /// The I²C bus.
     i2c: I2C,
+    /// The 7-bit device address.
     address: u8,
     /// The field range, if known.
     range: Option<Range>,
@@ -210,17 +221,29 @@ where
     I2C: I2c,
 {
     /// Reads the chip ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn chip_id(&mut self) -> Result<u8, I2C::Error> {
         Ok(self.read_register::<ChipId>()?.id())
     }
 
     /// Checks whether the chip ID matches [`QMC5883P_CHIP_ID`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn identify(&mut self) -> Result<bool, I2C::Error> {
         Ok(self.chip_id()? == QMC5883P_CHIP_ID)
     }
 
     /// Resets the device and writes [`AXIS_SIGN_DEFAULT`] to the axis sign register, as
     /// the datasheet does before every setup. Leaves the device in suspend mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn init<D>(&mut self, delay: &mut D) -> Result<(), I2C::Error>
     where
         D: DelayNs,
@@ -230,6 +253,10 @@ where
     }
 
     /// Restores the default value of all registers and waits [`SOFT_RESET_TIME_US`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn soft_reset<D>(&mut self, delay: &mut D) -> Result<(), I2C::Error>
     where
         D: DelayNs,
@@ -242,6 +269,10 @@ where
     /// Writes the configuration.
     ///
     /// Enters suspend mode first, as the datasheet asks for between mode changes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn configure(&mut self, config: Config) -> Result<(), I2C::Error> {
         let control1 = config.control1();
         self.write_register(control1.with_mode(Mode::Suspend))?;
@@ -252,6 +283,10 @@ where
     /// Changes the operating mode, through suspend mode. Keeps the rest of the configuration.
     ///
     /// [`Mode::Single`] triggers one measurement; the device then returns to suspend mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn set_mode(&mut self, mode: Mode) -> Result<(), I2C::Error> {
         let control1 = self.read_register::<Control1>()?;
         self.write_register(control1.with_mode(Mode::Suspend))?;
@@ -263,16 +298,28 @@ where
     }
 
     /// Reads the status register. Resets the data-ready and overflow flags.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn status(&mut self) -> Result<Status, I2C::Error> {
         self.read_register()
     }
 
     /// Whether new data of all three axes is available. Resets the overflow flag as well.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn data_ready(&mut self) -> Result<bool, I2C::Error> {
         Ok(self.status()?.drdy())
     }
 
     /// Reads the X, Y and Z outputs in a single burst.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn read_magnetic_field(&mut self) -> Result<MagneticField, I2C::Error> {
         let mut bytes = [0; MagneticField::LEN];
         self.i2c
@@ -281,21 +328,28 @@ where
     }
 
     /// Reads the X, Y and Z outputs and converts them to microtesla with the current range.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn read_microtesla(&mut self) -> Result<[f32; 3], I2C::Error> {
         let range = self.range()?;
         Ok(self.read_magnetic_field()?.microtesla(range))
     }
 
     /// The field range, read from the device if unknown.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn range(&mut self) -> Result<Range, I2C::Error> {
-        match self.range {
-            Some(range) => Ok(range),
-            None => {
-                let range = self.read_register::<Control2>()?.rng();
-                self.range = Some(range);
-                Ok(range)
-            }
+        if let Some(range) = self.range {
+            return Ok(range);
         }
+
+        let range = self.read_register::<Control2>()?.rng();
+        self.range = Some(range);
+        Ok(range)
     }
 
     /// Runs the self-test of datasheet section 7.3 and restores the configuration afterwards.
@@ -303,6 +357,11 @@ where
     /// Writes [`AXIS_SIGN_DEFAULT`] to the axis sign register, as the datasheet does, and
     /// reads the status register at the end. The magnetic field must stay constant during
     /// the test.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SelfTestError::Timeout`] if the device signals no new data in time, and
+    /// [`SelfTestError::Bus`] if an I²C transfer fails.
     pub fn self_test<D>(&mut self, delay: &mut D) -> Result<SelfTest, SelfTestError<I2C::Error>>
     where
         D: DelayNs,
@@ -321,6 +380,7 @@ where
         result
     }
 
+    /// Runs the sampling part of the self-test; the caller restores the configuration.
     fn run_self_test<D>(
         &mut self,
         saved1: Control1,
@@ -356,6 +416,10 @@ where
     }
 
     /// Reads a single register.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn read_register<R>(&mut self) -> Result<R, I2C::Error>
     where
         R: Register,
@@ -367,6 +431,10 @@ where
     }
 
     /// Writes a single register.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn write_register<R>(&mut self, register: R) -> Result<(), I2C::Error>
     where
         R: WritableRegister,
@@ -379,6 +447,10 @@ where
     }
 
     /// Reads, modifies and writes back a single register.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub fn modify_register<R, F>(&mut self, f: F) -> Result<(), I2C::Error>
     where
         R: WritableRegister,

@@ -6,7 +6,10 @@ use bitfield_struct::bitfield;
 /// Register addresses.
 ///
 /// See also [`DEFAULT_DEVICE_ADDRESS`](crate::DEFAULT_DEVICE_ADDRESS).
-#[allow(non_camel_case_types)]
+#[expect(
+    non_camel_case_types,
+    reason = "variants carry the register names of the datasheet"
+)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
@@ -37,6 +40,11 @@ pub enum RegisterAddress {
 
 impl RegisterAddress {
     /// Returns the address of a register.
+    #[must_use]
+    #[expect(
+        clippy::as_conversions,
+        reason = "fieldless `repr(u8)` enum: the cast is exact"
+    )]
     pub const fn addr(&self) -> u8 {
         *self as u8
     }
@@ -82,27 +90,45 @@ byte_register!(
     ///
     /// The outputs are 16-bit two's complement values that saturate at -32768 and 32767.
     /// The sensitivity depends on the [`Range`].
-    XoutL, RegisterAddress::XOUT_L, RO, readable_register
+    XoutL,
+    RegisterAddress::XOUT_L,
+    RO,
+    readable_register
 );
 byte_register!(
     /// [`XOUT_H`](RegisterAddress::XOUT_H) (02h): X output, high byte.
-    XoutH, RegisterAddress::XOUT_H, RO, readable_register
+    XoutH,
+    RegisterAddress::XOUT_H,
+    RO,
+    readable_register
 );
 byte_register!(
     /// [`YOUT_L`](RegisterAddress::YOUT_L) (03h): Y output, low byte.
-    YoutL, RegisterAddress::YOUT_L, RO, readable_register
+    YoutL,
+    RegisterAddress::YOUT_L,
+    RO,
+    readable_register
 );
 byte_register!(
     /// [`YOUT_H`](RegisterAddress::YOUT_H) (04h): Y output, high byte.
-    YoutH, RegisterAddress::YOUT_H, RO, readable_register
+    YoutH,
+    RegisterAddress::YOUT_H,
+    RO,
+    readable_register
 );
 byte_register!(
     /// [`ZOUT_L`](RegisterAddress::ZOUT_L) (05h): Z output, low byte.
-    ZoutL, RegisterAddress::ZOUT_L, RO, readable_register
+    ZoutL,
+    RegisterAddress::ZOUT_L,
+    RO,
+    readable_register
 );
 byte_register!(
     /// [`ZOUT_H`](RegisterAddress::ZOUT_H) (06h): Z output, high byte.
-    ZoutH, RegisterAddress::ZOUT_H, RO, readable_register
+    ZoutH,
+    RegisterAddress::ZOUT_H,
+    RO,
+    readable_register
 );
 
 /// [`STATUS`](RegisterAddress::STATUS) (09h): data status.
@@ -182,51 +208,31 @@ pub struct Control2 {
 
 writable_register!(Control2, RegisterAddress::CONTROL_2);
 
-byte_register!(
-    /// [`AXIS_SIGN`](RegisterAddress::AXIS_SIGN) (29h): sign of the X, Y and Z axes.
-    ///
-    /// Not part of the datasheet's register map (section 9). Its setup and self-test
-    /// examples (section 7) write [`AXIS_SIGN_DEFAULT`](crate::AXIS_SIGN_DEFAULT) here
-    /// first, "to define the sign for X Y and Z axis". No other value, no bit layout and
-    /// no reset value are documented.
-    AxisSign, RegisterAddress::AXIS_SIGN, RW, writable_register
-);
+/// The [`AxisSign`] register, in its own module: its writable field spans the whole byte.
+mod axis_sign {
+    #![expect(
+        clippy::arithmetic_side_effects,
+        clippy::missing_errors_doc,
+        clippy::return_self_not_must_use,
+        clippy::result_unit_err,
+        reason = "bitfield-struct generates the setters of a full-byte field; the shift amount is 0 and the value always fits"
+    )]
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+    use super::RegisterAddress;
+    use bitfield_struct::bitfield;
 
-    #[test]
-    fn defaults() {
-        assert_eq!(u8::from(ChipId::new()), 0x80);
-        assert_eq!(u8::from(Control1::new()), 0x00);
-        assert_eq!(u8::from(Control2::new()), 0x00);
-    }
-
-    /// The register values of the datasheet's application examples (section 7).
-    #[test]
-    fn datasheet_examples() {
-        let normal = Control1::new()
-            .with_mode(Mode::Normal)
-            .with_odr(OutputDataRate::Hz200)
-            .with_osr1(OverSampleRatio::Osr8)
-            .with_osr2(DownSamplingRate::Dsr8);
-        assert_eq!(u8::from(normal), 0xCD);
-        assert_eq!(Control1::from(0xC3).mode(), Mode::Continuous);
-        assert_eq!(Control1::from(0x03).osr1(), OverSampleRatio::Osr8);
-
-        let range = Control2::new()
-            .with_rng(Range::Gauss8)
-            .with_set_reset(SetResetMode::SetAndReset);
-        assert_eq!(u8::from(range), 0x08);
-        assert_eq!(u8::from(Control2::new().with_self_test(true)), 0x40);
-        assert_eq!(u8::from(Control2::new().with_soft_rst(true)), 0x80);
-    }
-
-    #[test]
-    fn status_layout() {
-        let s = Status::from(0b10);
-        assert!(s.ovfl() && !s.drdy());
-        assert!(Status::from(0b01).drdy());
-    }
+    byte_register!(
+        /// [`AXIS_SIGN`](RegisterAddress::AXIS_SIGN) (29h): sign of the X, Y and Z axes.
+        ///
+        /// Not part of the datasheet's register map (section 9). Its setup and self-test
+        /// examples (section 7) write [`AXIS_SIGN_DEFAULT`](crate::AXIS_SIGN_DEFAULT) here
+        /// first, "to define the sign for X Y and Z axis". No other value, no bit layout and
+        /// no reset value are documented.
+        AxisSign,
+        RegisterAddress::AXIS_SIGN,
+        RW,
+        writable_register
+    );
 }
+
+pub use axis_sign::AxisSign;

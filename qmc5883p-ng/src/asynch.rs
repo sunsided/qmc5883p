@@ -15,7 +15,9 @@ use qmc5883p_registers::{AxisSign, ChipId, Control1, Control2, RegisterAddress, 
 /// Async QMC5883P driver.
 #[derive(Debug)]
 pub struct Qmc5883p<I2C> {
+    /// The I²C bus.
     i2c: I2C,
+    /// The 7-bit device address.
     address: u8,
     /// The field range, if known.
     range: Option<Range>,
@@ -47,17 +49,29 @@ where
     I2C: I2c,
 {
     /// Reads the chip ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn chip_id(&mut self) -> Result<u8, I2C::Error> {
         Ok(self.read_register::<ChipId>().await?.id())
     }
 
     /// Checks whether the chip ID matches [`QMC5883P_CHIP_ID`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn identify(&mut self) -> Result<bool, I2C::Error> {
         Ok(self.chip_id().await? == QMC5883P_CHIP_ID)
     }
 
     /// Resets the device and writes [`AXIS_SIGN_DEFAULT`] to the axis sign register, as
     /// the datasheet does before every setup. Leaves the device in suspend mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn init<D>(&mut self, delay: &mut D) -> Result<(), I2C::Error>
     where
         D: DelayNs,
@@ -68,6 +82,10 @@ where
     }
 
     /// Restores the default value of all registers and waits [`SOFT_RESET_TIME_US`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn soft_reset<D>(&mut self, delay: &mut D) -> Result<(), I2C::Error>
     where
         D: DelayNs,
@@ -81,6 +99,10 @@ where
     /// Writes the configuration.
     ///
     /// Enters suspend mode first, as the datasheet asks for between mode changes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn configure(&mut self, config: Config) -> Result<(), I2C::Error> {
         let control1 = config.control1();
         self.write_register(control1.with_mode(Mode::Suspend))
@@ -92,6 +114,10 @@ where
     /// Changes the operating mode, through suspend mode. Keeps the rest of the configuration.
     ///
     /// [`Mode::Single`] triggers one measurement; the device then returns to suspend mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn set_mode(&mut self, mode: Mode) -> Result<(), I2C::Error> {
         let control1 = self.read_register::<Control1>().await?;
         self.write_register(control1.with_mode(Mode::Suspend))
@@ -104,16 +130,28 @@ where
     }
 
     /// Reads the status register. Resets the data-ready and overflow flags.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn status(&mut self) -> Result<Status, I2C::Error> {
         self.read_register().await
     }
 
     /// Whether new data of all three axes is available. Resets the overflow flag as well.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn data_ready(&mut self) -> Result<bool, I2C::Error> {
         Ok(self.status().await?.drdy())
     }
 
     /// Reads the X, Y and Z outputs in a single burst.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn read_magnetic_field(&mut self) -> Result<MagneticField, I2C::Error> {
         let mut bytes = [0; MagneticField::LEN];
         self.i2c
@@ -123,21 +161,28 @@ where
     }
 
     /// Reads the X, Y and Z outputs and converts them to microtesla with the current range.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn read_microtesla(&mut self) -> Result<[f32; 3], I2C::Error> {
         let range = self.range().await?;
         Ok(self.read_magnetic_field().await?.microtesla(range))
     }
 
     /// The field range, read from the device if unknown.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn range(&mut self) -> Result<Range, I2C::Error> {
-        match self.range {
-            Some(range) => Ok(range),
-            None => {
-                let range = self.read_register::<Control2>().await?.rng();
-                self.range = Some(range);
-                Ok(range)
-            }
+        if let Some(range) = self.range {
+            return Ok(range);
         }
+
+        let range = self.read_register::<Control2>().await?.rng();
+        self.range = Some(range);
+        Ok(range)
     }
 
     /// Runs the self-test of datasheet section 7.3 and restores the configuration afterwards.
@@ -145,6 +190,11 @@ where
     /// Writes [`AXIS_SIGN_DEFAULT`] to the axis sign register, as the datasheet does, and
     /// reads the status register at the end. The magnetic field must stay constant during
     /// the test.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SelfTestError::Timeout`] if the device signals no new data in time, and
+    /// [`SelfTestError::Bus`] if an I²C transfer fails.
     pub async fn self_test<D>(
         &mut self,
         delay: &mut D,
@@ -166,6 +216,7 @@ where
         result
     }
 
+    /// Runs the sampling part of the self-test; the caller restores the configuration.
     async fn run_self_test<D>(
         &mut self,
         saved1: Control1,
@@ -203,6 +254,10 @@ where
     }
 
     /// Reads a single register.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn read_register<R>(&mut self) -> Result<R, I2C::Error>
     where
         R: Register,
@@ -215,6 +270,10 @@ where
     }
 
     /// Writes a single register.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn write_register<R>(&mut self, register: R) -> Result<(), I2C::Error>
     where
         R: WritableRegister,
@@ -228,6 +287,10 @@ where
     }
 
     /// Reads, modifies and writes back a single register.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the I²C transfer fails.
     pub async fn modify_register<R, F>(&mut self, f: F) -> Result<(), I2C::Error>
     where
         R: WritableRegister,

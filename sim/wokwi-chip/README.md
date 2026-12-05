@@ -1,6 +1,6 @@
 # QMC5883P Wokwi custom chip
 
-Wraps the [`qmc5883p-sim`](../../qmc5883p-sim) behavioral model into a
+Wraps the [`qmc5883p-sim`](https://github.com/sunsided/qmc5883p/tree/main/qmc5883p-sim) behavioral model into a
 [Wokwi custom chip](https://docs.wokwi.com/chips-api/getting-started).
 
 ```sh

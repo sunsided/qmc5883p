@@ -46,6 +46,7 @@ mod tests {
     use fake_bus::embedded_hal::delay::DelayNs;
     use fake_bus::embedded_hal::i2c::{ErrorKind, I2c, NoAcknowledgeSource, Operation};
 
+    /// Test: i2c write read.
     #[test]
     fn i2c_write_read() {
         let model = RefCell::new(Qmc5883pModel::new());
@@ -55,6 +56,7 @@ mod tests {
         assert_eq!(id, [0x80]);
     }
 
+    /// Test: i2c wrong address nacks.
     #[test]
     fn i2c_wrong_address_nacks() {
         let model = RefCell::new(Qmc5883pModel::new());
@@ -65,6 +67,7 @@ mod tests {
         );
     }
 
+    /// Test: i2c adjacent writes form one transfer.
     #[test]
     fn i2c_adjacent_writes_form_one_transfer() {
         let model = RefCell::new(Qmc5883pModel::new());
@@ -80,6 +83,7 @@ mod tests {
         assert_eq!(control, [0x01, 0x08]);
     }
 
+    /// Test: i2c async write read.
     #[test]
     fn i2c_async_write_read() {
         let model = RefCell::new(Qmc5883pModel::new());
@@ -95,6 +99,7 @@ mod tests {
         assert_eq!(id, [0x80]);
     }
 
+    /// Test: delay advances time.
     #[test]
     fn delay_advances_time() {
         let model = RefCell::new(Qmc5883pModel::new());
@@ -105,7 +110,7 @@ mod tests {
         let mut delay = FakeDelay::new(&model);
 
         // 5 ms in steps of 999 ns plus one short step: no time may get lost.
-        for _ in 0..5_005 {
+        for _ in 0_u32..5_005 {
             delay.delay_ns(999);
         }
         delay.delay_ns(5);

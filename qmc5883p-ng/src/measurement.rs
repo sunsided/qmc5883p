@@ -21,11 +21,13 @@ impl MagneticField {
     pub const LEN: usize = 6;
 
     /// Creates a vector from raw components.
+    #[must_use]
     pub const fn new(x: i16, y: i16, z: i16) -> Self {
         Self { x, y, z }
     }
 
     /// Decodes registers `XOUT_L` through `ZOUT_H`.
+    #[must_use]
     pub const fn from_le_bytes(bytes: &[u8; Self::LEN]) -> Self {
         Self {
             x: i16::from_le_bytes([bytes[0], bytes[1]]),
@@ -35,6 +37,7 @@ impl MagneticField {
     }
 
     /// The components in gauss, for a sample taken with the specified range.
+    #[must_use]
     pub fn gauss(&self, range: Range) -> [f32; 3] {
         let lsb_per_gauss = f32::from(range.lsb_per_gauss());
         [self.x, self.y, self.z].map(|v| f32::from(v) / lsb_per_gauss)
@@ -42,6 +45,7 @@ impl MagneticField {
 
     /// The components in microtesla (1 G = 100 µT), for a sample taken with the specified
     /// range.
+    #[must_use]
     pub fn microtesla(&self, range: Range) -> [f32; 3] {
         let lsb_per_gauss = f32::from(range.lsb_per_gauss());
         [self.x, self.y, self.z].map(|v| f32::from(v) * 100.0 / lsb_per_gauss)
@@ -52,6 +56,7 @@ impl MagneticField {
 mod tests {
     use super::*;
 
+    /// Test: decoding and units.
     #[test]
     fn decoding_and_units() {
         let field = MagneticField::from_le_bytes(&[0xE8, 0x03, 0x18, 0xFC, 0xA6, 0x0E]);

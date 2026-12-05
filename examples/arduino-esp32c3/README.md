@@ -2,7 +2,7 @@
 
 wokwi.com no longer compiles Rust online, so this demo uses an Arduino sketch. It speaks
 raw I²C to the same QMC5883P chip and prints the field and heading in the same format as the
-[Rust example](../esp32c3). The chip is loaded from this repository's GitHub Release via
+[Rust example](https://github.com/sunsided/qmc5883p/tree/main/examples/esp32c3). The chip is loaded from this repository's GitHub Release via
 the `dependencies` entry in `diagram.json`.
 
 Live project: <https://wokwi.com/projects/480780869619478529>

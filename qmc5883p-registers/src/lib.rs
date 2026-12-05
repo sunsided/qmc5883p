@@ -7,13 +7,14 @@
 //! The datasheet reads `01H` to `06H` in one go (section 7.5); the register address
 //! advances with every byte read.
 
-#![deny(missing_docs)]
 #![no_std]
-#![forbid(unsafe_code)]
-// bitfield-struct generates `with_*_checked` setters that return `Result<_, ()>`.
-#![allow(clippy::result_unit_err)]
 // Enables the `doc_cfg` feature when the `docsrs` configuration attribute is defined.
 #![cfg_attr(docsrs, feature(doc_cfg))]
+
+/// Doctests for the code examples in README.md (not part of the API).
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+mod readme_doctests {}
 
 /// Exports commonly used traits.
 pub mod prelude {
@@ -26,10 +27,20 @@ pub mod prelude {
     };
 }
 
+/// Implements the register traits for a readable register type at an address.
 macro_rules! readable_register {
     ($type:ident, $addr:expr) => {
         impl $crate::Register for $type {}
         impl $crate::prelude::HardwareRegister<$crate::prelude::R1> for $type {}
+
+        impl ::hardware_registers::Register<$crate::prelude::RegisterAddress8, $crate::prelude::R1>
+            for $type
+        {
+            type Backing = u8;
+
+            const REGISTER_ADDRESS: $crate::prelude::RegisterAddress8 =
+                $crate::prelude::RegisterAddress8::new(($addr).addr());
+        }
 
         impl
             $crate::prelude::I2CRegister<
@@ -38,12 +49,8 @@ macro_rules! readable_register {
                 $crate::prelude::R1,
             > for $type
         {
-            type Backing = u8;
-
             const DEFAULT_DEVICE_ADDRESS: $crate::prelude::DeviceAddress7 =
                 $crate::prelude::DeviceAddress7::new($crate::DEFAULT_DEVICE_ADDRESS);
-            const REGISTER_ADDRESS: $crate::prelude::RegisterAddress8 =
-                $crate::prelude::RegisterAddress8::new(($addr).addr());
         }
 
         impl $crate::prelude::ToBits for $type {
@@ -69,6 +76,7 @@ macro_rules! readable_register {
     };
 }
 
+/// Implements the register traits for a writable register type at an address.
 macro_rules! writable_register {
     ($type:ident, $addr:expr) => {
         readable_register!($type, $addr);

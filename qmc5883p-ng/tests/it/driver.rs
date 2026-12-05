@@ -8,6 +8,7 @@ use qmc5883p_ng::{
 };
 use qmc5883p_sim::{FakeDelay, FakeI2c, MODEL_SELF_TEST_MILLIGAUSS, Qmc5883pModel};
 
+/// Test: identifies chip.
 #[test]
 fn identifies_chip() {
     let model = RefCell::new(Qmc5883pModel::new());
@@ -16,6 +17,7 @@ fn identifies_chip() {
     assert!(mag.identify().unwrap());
 }
 
+/// Test: wrong address fails.
 #[test]
 fn wrong_address_fails() {
     use embedded_hal::i2c::{ErrorKind, NoAcknowledgeSource};
@@ -28,6 +30,7 @@ fn wrong_address_fails() {
     let _bus = mag.release();
 }
 
+/// Test: init resets and sets axis sign.
 #[test]
 fn init_resets_and_sets_axis_sign() {
     let model = RefCell::new(Qmc5883pModel::new());
@@ -41,6 +44,7 @@ fn init_resets_and_sets_axis_sign() {
     assert_eq!(model.mode(), Mode::Suspend);
 }
 
+/// Test: configure writes both control registers.
 #[test]
 fn configure_writes_both_control_registers() {
     let model = RefCell::new(Qmc5883pModel::new());
@@ -60,6 +64,7 @@ fn configure_writes_both_control_registers() {
     assert_eq!(mag.range().unwrap(), Range::Gauss8);
 }
 
+/// Test: normal mode polls data ready.
 #[test]
 fn normal_mode_polls_data_ready() {
     let model = RefCell::new(Qmc5883pModel::new());
@@ -79,6 +84,7 @@ fn normal_mode_polls_data_ready() {
     assert_eq!((x, z), (40.0, 100.0));
 }
 
+/// Test: single measurement.
 #[test]
 fn single_measurement() {
     let model = RefCell::new(Qmc5883pModel::new());
@@ -93,6 +99,7 @@ fn single_measurement() {
     );
 }
 
+/// Test: set mode keeps configuration.
 #[test]
 fn set_mode_keeps_configuration() {
     let model = RefCell::new(Qmc5883pModel::new());
@@ -106,6 +113,7 @@ fn set_mode_keeps_configuration() {
     assert_eq!(model.borrow().mode(), Mode::Suspend);
 }
 
+/// Test: overflow flag.
 #[test]
 fn overflow_flag() {
     let model = RefCell::new(Qmc5883pModel::new());
@@ -123,6 +131,7 @@ fn overflow_flag() {
     assert!(!mag.status().unwrap().ovfl());
 }
 
+/// Test: range is read back once.
 #[test]
 fn range_is_read_back_once() {
     let model = RefCell::new(Qmc5883pModel::new());
@@ -147,6 +156,7 @@ fn range_is_read_back_once() {
     assert_eq!(mag.range().unwrap(), Range::Gauss30);
 }
 
+/// Test: self test and restore.
 #[test]
 fn self_test_and_restore() {
     let model = RefCell::new(Qmc5883pModel::new());
@@ -169,6 +179,7 @@ fn self_test_and_restore() {
     assert!(!mag.data_ready().unwrap());
 }
 
+/// Test: self test times out without data.
 #[test]
 fn self_test_times_out_without_data() {
     use qmc5883p_ng::SelfTestError;
@@ -183,6 +194,7 @@ fn self_test_times_out_without_data() {
     assert_eq!(model.borrow().mode(), Mode::Suspend);
 }
 
+/// Test: async driver.
 #[cfg(feature = "async")]
 #[test]
 fn async_driver() {
@@ -218,6 +230,7 @@ fn async_driver() {
     });
 }
 
+/// Test: sensor frame conversion.
 #[cfg(feature = "coordinate-frame")]
 #[test]
 fn sensor_frame_conversion() {

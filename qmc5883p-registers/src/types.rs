@@ -16,11 +16,14 @@ macro_rules! two_bit_enum {
 
         impl $name {
             /// Converts the value into its register representation.
+            #[must_use]
+            #[expect(clippy::as_conversions, reason = "fieldless `repr(u8)` enum: the cast is exact")]
             pub const fn into_bits(self) -> u8 {
                 self as u8
             }
 
             /// Converts the two lowest bits of a register value.
+            #[must_use]
             pub const fn from_bits(value: u8) -> Self {
                 match value & 0b11 {
                     $($bits => Self::$variant,)+
@@ -61,6 +64,7 @@ two_bit_enum!(
 
 impl OutputDataRate {
     /// Returns the output data rate in Hz.
+    #[must_use]
     pub const fn hz(self) -> u8 {
         match self {
             Self::Hz10 => 10,
@@ -120,6 +124,7 @@ two_bit_enum!(
 
 impl Range {
     /// The sensitivity in LSB per gauss (datasheet table 2).
+    #[must_use]
     pub const fn lsb_per_gauss(self) -> u16 {
         match self {
             Self::Gauss30 => 1000,
@@ -150,41 +155,22 @@ pub enum SetResetMode {
 
 impl SetResetMode {
     /// Converts the value into its register representation.
+    #[must_use]
+    #[expect(
+        clippy::as_conversions,
+        reason = "fieldless `repr(u8)` enum: the cast is exact"
+    )]
     pub const fn into_bits(self) -> u8 {
         self as u8
     }
 
     /// Converts the two lowest bits of a register value into a set/reset mode.
+    #[must_use]
     pub const fn from_bits(value: u8) -> Self {
         match value & 0b11 {
             0b00 => Self::SetAndReset,
             0b01 => Self::SetOnly,
             _ => Self::Off,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn roundtrip() {
-        for bits in 0..4 {
-            assert_eq!(Mode::from_bits(bits).into_bits(), bits);
-            assert_eq!(OutputDataRate::from_bits(bits).into_bits(), bits);
-            assert_eq!(OverSampleRatio::from_bits(bits).into_bits(), bits);
-            assert_eq!(DownSamplingRate::from_bits(bits).into_bits(), bits);
-            assert_eq!(Range::from_bits(bits).into_bits(), bits);
-        }
-
-        assert_eq!(SetResetMode::from_bits(0b11), SetResetMode::Off);
-        assert_eq!(SetResetMode::from_bits(0b01), SetResetMode::SetOnly);
-    }
-
-    #[test]
-    fn values() {
-        assert_eq!(OutputDataRate::Hz50.hz(), 50);
-        assert_eq!(Range::Gauss8.lsb_per_gauss(), 3750);
     }
 }

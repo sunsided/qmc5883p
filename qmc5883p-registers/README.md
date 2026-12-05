@@ -48,16 +48,16 @@ Copyright © 2026 Markus Mayer
 
 Triple licensed under your choice of either of:
 
-- European Union Public Licence, Version 1.2, ([LICENSE-EUPL](LICENSE-EUPL)
+- European Union Public Licence, Version 1.2, ([LICENSE-EUPL](https://github.com/sunsided/qmc5883p/blob/main/qmc5883p-registers/LICENSE-EUPL)
   or https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12)
-- Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
+- Apache License, Version 2.0, ([LICENSE-APACHE](https://github.com/sunsided/qmc5883p/blob/main/qmc5883p-registers/LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
+- MIT license ([LICENSE-MIT](https://github.com/sunsided/qmc5883p/blob/main/qmc5883p-registers/LICENSE-MIT) or http://opensource.org/licenses/MIT)
 
 [crates-image]: https://img.shields.io/crates/v/qmc5883p-registers
 [crates-link]: https://crates.io/crates/qmc5883p-registers
 [docs-image]: https://docs.rs/qmc5883p-registers/badge.svg
 [docs-link]: https://docs.rs/qmc5883p-registers/
-[build-image]: https://github.com/sunsided/qmc5883p/workflows/Rust/badge.svg
+[build-image]: https://github.com/sunsided/qmc5883p/actions/workflows/ci.yml/badge.svg
 [build-link]: https://github.com/sunsided/qmc5883p/actions
 [codecov-image]: https://codecov.io/gh/sunsided/qmc5883p/graph/badge.svg
 [codecov-link]: https://codecov.io/gh/sunsided/qmc5883p

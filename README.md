@@ -1,6 +1,6 @@
 # QST QMC5883P Magnetometer
 
-[![Build Status](https://github.com/sunsided/qmc5883p/workflows/Rust/badge.svg)](https://github.com/sunsided/qmc5883p/actions)
+[![Build Status](https://github.com/sunsided/qmc5883p/actions/workflows/ci.yml/badge.svg)](https://github.com/sunsided/qmc5883p/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/sunsided/qmc5883p/graph/badge.svg)](https://codecov.io/gh/sunsided/qmc5883p)
 
 > Platform-agnostic Rust support for the QST QMC5883P 3-axis magnetometer.
@@ -10,15 +10,15 @@
 
 | Crate                                      | Description                                             |
 |--------------------------------------------|---------------------------------------------------------|
-| [`qmc5883p-registers`](qmc5883p-registers) | A typed map of the QMC5883P's I²C registers.            |
-| [`qmc5883p-ng`](qmc5883p-ng)               | An `embedded-hal` 1.0 driver (blocking and async).      |
-| [`qmc5883p-sim`](qmc5883p-sim)             | A behavioral model of the chip for tests and emulation. |
+| [`qmc5883p-registers`](https://github.com/sunsided/qmc5883p/tree/main/qmc5883p-registers) | A typed map of the QMC5883P's I²C registers.            |
+| [`qmc5883p-ng`](https://github.com/sunsided/qmc5883p/tree/main/qmc5883p-ng)               | An `embedded-hal` 1.0 driver (blocking and async).      |
+| [`qmc5883p-sim`](https://github.com/sunsided/qmc5883p/tree/main/qmc5883p-sim)             | A behavioral model of the chip for tests and emulation. |
 
 The crates.io name `qmc5883p` belongs to an unrelated crate, so the driver is published as
 `qmc5883p-ng`.
 
 The register map follows the QMC5883P datasheet (QST-PD-B002-22 Rev E); see the
-[Sources](qmc5883p-registers/README.md#sources) of `qmc5883p-registers`. No code was taken
+[Sources](https://github.com/sunsided/qmc5883p/blob/main/qmc5883p-registers/README.md#sources) of `qmc5883p-registers`. No code was taken
 from other drivers.
 
 ## Gaps in the datasheet
@@ -40,7 +40,7 @@ The datasheet leaves some behavior open. The driver and the model assume:
   the datasheet's step 5 (`0BH` = `40H`) implies for the second one.
 - **Reset values** of `0AH`, `0BH` and `29H`, the register pointer behavior, the
   continuous-mode rate, the single-mode conversion time and the self-test stimulus. See the
-  assumptions of [`qmc5883p-sim`](qmc5883p-sim/src/lib.rs).
+  assumptions of [`qmc5883p-sim`](https://github.com/sunsided/qmc5883p/blob/main/qmc5883p-sim/src/lib.rs).
 
 ## Kode Dot
 
@@ -75,7 +75,7 @@ latest release version written without the tag's `v` (`@v0.1.1` fails to load):
 This works on [wokwi.com](https://wokwi.com), in the Wokwi VS Code extension and with
 `wokwi-cli`; nothing needs to be built.
 
-For a browser demo, [`examples/arduino-esp32c3`](examples/arduino-esp32c3/README.md) has an
+For a browser demo, [`examples/arduino-esp32c3`](https://github.com/sunsided/qmc5883p/blob/main/examples/arduino-esp32c3/README.md) has an
 Arduino sketch and `diagram.json` to paste into a new wokwi.com project.
 
 ### Run the example locally
@@ -87,27 +87,21 @@ Needs [`wokwi-cli`](https://docs.wokwi.com/wokwi-ci/cli-installation) and a
 task wokwi:test
 ```
 
-[`sim/wokwi-chip`](sim/wokwi-chip/README.md) describes building the chip and its pins;
-[`examples/esp32c3`](examples/esp32c3/README.md) the wiring and the scenario.
+[`sim/wokwi-chip`](https://github.com/sunsided/qmc5883p/blob/main/sim/wokwi-chip/README.md) describes building the chip and its pins;
+[`examples/esp32c3`](https://github.com/sunsided/qmc5883p/blob/main/examples/esp32c3/README.md) the wiring and the scenario.
 
 ## Releasing
 
-Both crates share one version. From `main`, with the changes listed under
-`## [Unreleased]` in each crate's `CHANGELOG.md`:
-
-```sh
-cargo release <patch|minor|major>            # dry run
-cargo release <patch|minor|major> --execute
-```
-
-This commits `Release X.Y.Z` and pushes the tag `vX.Y.Z`. The tag runs the release workflow,
-which publishes `qmc5883p-registers` and `qmc5883p-ng` to crates.io via
+[release-plz](https://release-plz.dev/) does the releases (see
+[CONTRIBUTING.md](https://github.com/sunsided/qmc5883p/blob/main/CONTRIBUTING.md)). Each merge to
+`main` updates a release PR. Merging it tags the changed crates (`qmc5883p-registers-vX.Y.Z`,
+`vX.Y.Z` for `qmc5883p-ng`) and creates the GitHub Releases. Each tag runs the publish workflow, which
+publishes the crate to crates.io via
 [trusted publishing](https://crates.io/docs/trusted-publishing) (no API token in the
-repository) and then creates a GitHub Release named `X.Y.Z` with the changelog sections
-as notes.
+repository).
 
-Each GitHub Release carries the packaged `.crate` files and the Wokwi chip as `chip.zip`,
-all with [build provenance attestations](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations):
+The GitHub Release of `qmc5883p-ng` also carries the Wokwi chip as `chip.zip`, with a
+[build provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations):
 
 ```sh
 gh attestation verify chip.zip -R sunsided/qmc5883p
@@ -123,9 +117,9 @@ Copyright © 2026 Markus Mayer
 
 Triple licensed under your choice of either of:
 
-- European Union Public Licence, Version 1.2, ([LICENSE-EUPL](LICENSE-EUPL)
+- European Union Public Licence, Version 1.2, ([LICENSE-EUPL](https://github.com/sunsided/qmc5883p/blob/main/LICENSE-EUPL)
   or https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12)
-- Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
+- Apache License, Version 2.0, ([LICENSE-APACHE](https://github.com/sunsided/qmc5883p/blob/main/LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
+- MIT license ([LICENSE-MIT](https://github.com/sunsided/qmc5883p/blob/main/LICENSE-MIT) or http://opensource.org/licenses/MIT)
 
 [cc]: https://contributor-covenant.org
